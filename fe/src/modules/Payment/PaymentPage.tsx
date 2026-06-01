@@ -1,11 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useSearchParams, useNavigate, Link } from "react-router-dom";
-import { useSelector } from "react-redux";
 import { toast } from "react-toastify";
-import { Building2, Check, Copy, Zap } from "lucide-react";
-import { RootState } from "@/modules/Auth/store/store";
+import { Building2, Check, Copy } from "lucide-react";
 import paymentAPI from "@/services/paymentAPI";
-import { VIP_PACKAGE_INFO } from "@/constants/vip.constants";
 import {
   BANK_TRANSFER_CONFIG,
   buildVietQrUrl,
@@ -18,21 +15,22 @@ import {
 type OrderInfo = {
   order_code: string;
   amount: number;
+  vip_package_id?: number | null;
   vip_package_days: number;
+  package_name?: string;
   status: string;
   payment_method?: PaymentMethod;
   transfer_content?: string;
   expires_at?: string;
   is_expired?: boolean;
+  sepay_auto_confirm?: boolean;
 };
 
 const PaymentPage = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { currentUser } = useSelector((state: RootState) => state.auth);
 
   const orderCode = searchParams.get("order_code");
-  const vipAction = searchParams.get("vip_action") || "upgrade";
 
   const [orderInfo, setOrderInfo] = useState<OrderInfo | null>(null);
   const [loading, setLoading] = useState(true);
@@ -42,7 +40,10 @@ const PaymentPage = () => {
   const [paymentStatus, setPaymentStatus] = useState<
     "pending" | "awaiting_confirmation" | "completed" | "failed" | "cancelled" | null
   >(null);
+  const [sepayAuto, setSepayAuto] = useState(false);
+  const [waitingAutoConfirm, setWaitingAutoConfirm] = useState(false);
   const didAutoCopyContent = useRef(false);
+  const completedNotified = useRef(false);
   const [countdown, setCountdown] = useState("");
 
   useEffect(() => {
@@ -59,10 +60,17 @@ const PaymentPage = () => {
       setLoading(true);
       const response = await paymentAPI.checkOrderStatus(orderCode!);
       const data = (response as { data?: OrderInfo })?.data ?? response;
-      setOrderInfo(data as OrderInfo);
-      const s = data.status as string;
-      if (s === "completed") setPaymentStatus("completed");
-      else if (s === "awaiting_confirmation") setPaymentStatus("awaiting_confirmation");
+      const info = data as OrderInfo;
+      setOrderInfo(info);
+      setSepayAuto(Boolean(info.sepay_auto_confirm));
+      const s = info.status as string;
+      if (s === "completed") {
+        setPaymentStatus("completed");
+        if (!completedNotified.current) {
+          completedNotified.current = true;
+          toast.success("Thanh toán thành công — VIP đã được kích hoạt!");
+        }
+      } else if (s === "awaiting_confirmation") setPaymentStatus("awaiting_confirmation");
       else if (s === "failed") setPaymentStatus("failed");
       else if (s === "cancelled") setPaymentStatus("cancelled");
       else setPaymentStatus("pending");
@@ -83,8 +91,7 @@ const PaymentPage = () => {
   // Tự sinh + sao chép nội dung CK (= mã đơn) khi vào trang chuyển khoản
   useEffect(() => {
     if (didAutoCopyContent.current || !orderInfo || loading) return;
-    const isBank = orderInfo.payment_method === "bank_transfer";
-    if (!isBank || paymentStatus !== "pending") return;
+    if (paymentStatus !== "pending") return;
 
     const content = orderInfo.transfer_content || orderInfo.order_code;
     didAutoCopyContent.current = true;
@@ -110,6 +117,18 @@ const PaymentPage = () => {
     }
   }, [countdown, paymentStatus, orderCode]);
 
+  // SePay: poll trạng thái khi chờ tiền vào TK
+  useEffect(() => {
+    if (!sepayAuto || !orderCode) return;
+    if (paymentStatus !== "pending" && paymentStatus !== "awaiting_confirmation") {
+      return;
+    }
+    const id = setInterval(() => {
+      fetchOrderInfo();
+    }, 5000);
+    return () => clearInterval(id);
+  }, [sepayAuto, orderCode, paymentStatus]);
+
   const paymentExpired =
     orderInfo &&
     isOrderPaymentExpired(
@@ -124,58 +143,38 @@ const PaymentPage = () => {
       toast.error("Đơn đã hết hạn. Tạo đơn mới từ trang hồ sơ.");
       return;
     }
-    const isBank = orderInfo?.payment_method === "bank_transfer";
-    if (isBank && !bankRef.trim()) {
+    if (!sepayAuto && !bankRef.trim()) {
       toast.error("Vui lòng nhập mã giao dịch / nội dung chuyển khoản");
       return;
     }
 
     try {
       setVerifying(true);
-      const transactionId = isBank
-        ? bankRef.trim()
-        : `TXN-${Date.now()}`;
+      const transactionId =
+        bankRef.trim() || `user-${Date.now()}`;
       const res = await paymentAPI.verifyPayment(orderCode, transactionId);
-      const data = (res as { data?: { awaiting_admin?: boolean } })?.data ?? res;
+      const payload = (res as { data?: { message?: string; sepay_auto_confirm?: boolean } })
+        ?.data ?? res;
       await fetchOrderInfo();
 
-      if (isBank && (data as { awaiting_admin?: boolean }).awaiting_admin) {
+      if ((payload as { sepay_auto_confirm?: boolean }).sepay_auto_confirm) {
+        setWaitingAutoConfirm(true);
+        setPaymentStatus("awaiting_confirmation");
+        toast.success(
+          (payload as { message?: string }).message ||
+            "Đang chờ hệ thống xác nhận tự động (1–2 phút)..."
+        );
+      } else {
         setPaymentStatus("awaiting_confirmation");
         toast.success(
           "Đã gửi xác nhận. Admin sẽ kiểm tra chuyển khoản và kích hoạt VIP."
         );
-        return;
       }
-
-      setPaymentStatus("completed");
-      await handleAutoUpgradeVIP();
     } catch {
       setPaymentStatus("failed");
       toast.error("Xác nhận thanh toán thất bại");
     } finally {
       setVerifying(false);
-    }
-  };
-
-  const handleAutoUpgradeVIP = async () => {
-    try {
-      if (!currentUser?.id || !orderInfo?.vip_package_days) return;
-
-      const { default: vipAPI } = await import("@/services/vipAPI");
-      if (vipAction === "renew") {
-        await vipAPI.renewVip(currentUser.id, orderInfo.vip_package_days);
-      } else {
-        await vipAPI.upgradeToVip(currentUser.id, orderInfo.vip_package_days);
-      }
-
-      toast.success(
-        vipAction === "renew"
-          ? "Gia hạn VIP thành công!"
-          : "Nâng cấp VIP thành công!"
-      );
-      navigate("/profile");
-    } catch {
-      toast.error("Kích hoạt VIP thất bại — liên hệ hỗ trợ");
     }
   };
 
@@ -198,8 +197,8 @@ const PaymentPage = () => {
     );
   }
 
-  const packageInfo = VIP_PACKAGE_INFO[orderInfo.vip_package_days as keyof typeof VIP_PACKAGE_INFO];
-  const isBank = orderInfo.payment_method === "bank_transfer";
+  const packageName =
+    orderInfo.package_name ?? `${orderInfo.vip_package_days} ngày`;
   const transferContent = orderInfo.transfer_content || orderInfo.order_code;
   const vietQrUrl = buildVietQrUrl(orderInfo.amount, transferContent);
 
@@ -216,15 +215,9 @@ const PaymentPage = () => {
               Thanh toán VIP
             </h1>
             <p className="mt-1 text-sm text-slate-400">
-              {isBank ? (
-                <span className="inline-flex items-center gap-1">
-                  <Building2 size={14} /> Chuyển khoản ngân hàng
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1">
-                  <Zap size={14} /> Thanh toán demo
-                </span>
-              )}
+              <span className="inline-flex items-center gap-1">
+                <Building2 size={14} /> Chuyển khoản ngân hàng
+              </span>
             </p>
           </div>
 
@@ -237,7 +230,7 @@ const PaymentPage = () => {
                 onCopy={() => copyText(orderInfo.order_code, "order")}
                 copied={copiedField === "order"}
               />
-              <Row label="Gói" value={packageInfo?.name ?? `${orderInfo.vip_package_days} ngày`} />
+              <Row label="Gói" value={packageName} />
               <Row
                 label="Số tiền"
                 value={`${Number(orderInfo.amount).toLocaleString("vi-VN")}₫`}
@@ -245,7 +238,7 @@ const PaymentPage = () => {
               />
             </div>
 
-            {paymentStatus === "pending" && isBank && !paymentExpired && (
+            {paymentStatus === "pending" && !paymentExpired && (
               <>
                 <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-center text-sm text-amber-200">
                   Hạn thanh toán:{" "}
@@ -309,29 +302,32 @@ const PaymentPage = () => {
                   sao chép.
                 </div>
 
+                {sepayAuto && (
+                  <div className="rounded-xl border border-green-500/30 bg-green-500/10 p-3 text-xs text-green-200">
+                    Sau khi chuyển khoản, VIP sẽ <strong>tự kích hoạt</strong> khi
+                    tiền vào tài khoản (thường 1–2 phút). Không cần chờ admin duyệt.
+                  </div>
+                )}
+
                 <div>
                   <label className="mb-1.5 block text-xs font-semibold uppercase text-slate-500">
-                    Mã giao dịch / ghi chú (sau khi chuyển)
+                    {sepayAuto
+                      ? "Mã giao dịch (tuỳ chọn)"
+                      : "Mã giao dịch / ghi chú (sau khi chuyển)"}
                   </label>
                   <input
                     type="text"
                     value={bankRef}
                     onChange={(e) => setBankRef(e.target.value)}
-                    placeholder="VD: FT24051xxxxx hoặc số tham chiếu"
+                    placeholder={
+                      sepayAuto
+                        ? "Tuỳ chọn — hệ thống tự xác nhận qua SePay"
+                        : "VD: FT24051xxxxx hoặc số tham chiếu"
+                    }
                     className="w-full rounded-xl border-0 bg-white/5 px-4 py-3 text-sm text-white ring-1 ring-white/15 focus:outline-none focus:ring-2 focus:ring-violet-500"
                   />
                 </div>
               </>
-            )}
-
-            {paymentStatus === "pending" && !isBank && !paymentExpired && (
-              <div className="space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-center text-sm text-amber-200">
-                <p>
-                  Hạn thanh toán: <strong>{countdown}</strong> (
-                  {PENDING_PAYMENT_EXPIRE_HOURS} giờ)
-                </p>
-                <p>Chế độ demo — bấm xác nhận để giả lập thanh toán thành công.</p>
-              </div>
             )}
 
             {(paymentExpired ||
@@ -353,8 +349,9 @@ const PaymentPage = () => {
             {paymentStatus === "awaiting_confirmation" && (
               <div className="space-y-3 rounded-xl border border-blue-500/30 bg-blue-500/10 p-4 text-center text-sm text-blue-200">
                 <p>
-                  Đã báo chuyển khoản. Vui lòng chờ admin xác nhận — VIP sẽ được kích hoạt
-                  sau khi duyệt.
+                  {sepayAuto || waitingAutoConfirm
+                    ? "Đã báo chuyển khoản. Hệ thống đang chờ tiền vào TK để tự kích hoạt VIP — trang sẽ cập nhật trong giây lát."
+                    : "Đã báo chuyển khoản. Vui lòng chờ admin xác nhận — VIP sẽ được kích hoạt sau khi duyệt."}
                 </p>
                 <Link
                   to="/payment-history"
@@ -367,9 +364,7 @@ const PaymentPage = () => {
 
             {paymentStatus === "completed" && (
               <div className="rounded-xl border border-green-500/30 bg-green-500/10 p-4 text-center text-sm text-green-300">
-                {isBank
-                  ? "Thanh toán đã được duyệt. VIP đã được kích hoạt."
-                  : "Thanh toán thành công. VIP đã được kích hoạt."}
+                Thanh toán đã được duyệt. VIP đã được kích hoạt.
               </div>
             )}
 
@@ -402,9 +397,9 @@ const PaymentPage = () => {
                 >
                   {verifying
                     ? "Đang xác nhận..."
-                    : isBank
-                      ? "Đã chuyển khoản"
-                      : "Xác nhận"}
+                    : sepayAuto
+                      ? "Tôi đã chuyển khoản"
+                      : "Đã chuyển khoản"}
                 </button>
               )}
             </div>

@@ -25,6 +25,7 @@ import { updateCurrentUser, logout } from "../Auth/store/authSlice";
 import { RootState } from "../Auth/store/store";
 import { getMediaUrl } from "@/helpers/media";
 import { uploadAvatar } from "./services/profileService";
+import { FollowedMoviesSection } from "./components/FollowedMoviesSection";
 
 interface VIPStatusData {
   userId: number;
@@ -72,6 +73,16 @@ const ProfileUser = () => {
 
   useEffect(() => {
     fetchVipStatus();
+  }, [currentUser?.id]);
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && currentUser?.id) {
+        fetchVipStatus();
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
   }, [currentUser?.id]);
 
   const openVipModal = (mode: VipModalMode) => {
@@ -341,6 +352,8 @@ const ProfileUser = () => {
             </div>
           </div>
         </div>
+
+        <FollowedMoviesSection userId={currentUser.id} />
 
         {/* Actions */}
         <div className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

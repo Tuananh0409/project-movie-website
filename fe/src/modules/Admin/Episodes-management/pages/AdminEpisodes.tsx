@@ -37,8 +37,8 @@ import clsx from "clsx";
 
 const emptyEpisodeForm: Partial<Episode> = {
   episode_no: undefined,
-  title: "",
   video_url: "",
+  video_url_vip: "",
 };
 
 const AdminEpisodes: React.FC = () => {
@@ -177,16 +177,20 @@ const AdminEpisodes: React.FC = () => {
 
   const handleSaveEpisode = async () => {
     if (!selectedMovie) return;
-    if (!formData.episode_no || !formData.title?.trim() || !formData.video_url?.trim()) {
-      toast.error("Vui lòng điền đủ số tập, tiêu đề và video URL");
+    if (!formData.episode_no) {
+      toast.error("Vui lòng điền số tập");
       return;
     }
 
+    const trimmedTitle = String(formData.title ?? "").trim();
+    const trimmedVideoUrl = String(formData.video_url ?? "").trim();
+    const trimmedVipVideoUrl = String(formData.video_url_vip ?? "").trim();
     const payload = {
       movie_id: selectedMovie.id,
       episode_no: Number(formData.episode_no),
-      title: String(formData.title).trim(),
-      video_url: String(formData.video_url).trim(),
+      title: trimmedTitle || undefined,
+      video_url: trimmedVideoUrl || undefined,
+      video_url_vip: trimmedVipVideoUrl || undefined,
     };
 
     try {
@@ -414,7 +418,7 @@ const AdminEpisodes: React.FC = () => {
                         <AdminBadge variant="purple">Tập {ep.episode_no}</AdminBadge>
                       </td>
                       <td className="max-w-[200px] truncate px-6 py-3 text-sm font-medium text-slate-900 dark:text-white">
-                        {ep.title}
+                        {ep.title?.trim() || "—"}
                       </td>
                       <td className="max-w-[240px] truncate px-6 py-3 text-xs text-slate-500">
                         {ep.video_url}

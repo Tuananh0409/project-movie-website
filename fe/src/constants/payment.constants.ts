@@ -1,22 +1,21 @@
 /** Thông tin tài khoản nhận chuyển khoản — cập nhật theo TK thật của bạn */
 export const BANK_TRANSFER_CONFIG = {
-  bankName: "Techcombank",
-  bankId: "TCB", // Mã VietQR
-  accountNumber: "19035469439010",
+  bankName: "MB Bank (Ngân hàng Quân đội)",
+  bankId: "MB", // Mã VietQR — phải khớp TK liên kết SePay
+  accountNumber: "86480366778899",
   accountName: "NGUYEN DINH TUAN ANH",
   branch: "",
 } as const;
 
-/** Đơn pending (CK / mock) hết hạn sau 1 ngày — VNPay sau này dùng ~5–15 phút */
+/** Đơn pending (CK) hết hạn sau 1 ngày — VNPay sau này dùng ~5–15 phút */
 export const PENDING_PAYMENT_EXPIRE_HOURS = 24;
 
 export const PENDING_PAYMENT_EXPIRE_MS =
   PENDING_PAYMENT_EXPIRE_HOURS * 60 * 60 * 1000;
 
-export type PaymentMethod = "mock" | "bank_transfer";
+export type PaymentMethod = "bank_transfer";
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
-  mock: "Thanh toán demo (tức thì)",
   bank_transfer: "Chuyển khoản ngân hàng",
 };
 
@@ -30,7 +29,7 @@ export type OrderStatusType =
   | "rejected";
 
 /** Trạng thái hiển thị trên UI (có thể khác status DB) */
-export type OrderDisplayStatus = OrderStatusType;
+export type OrderDisplayStatus = OrderStatusType | "awaiting_sepay";
 
 export type OrderStatusSource = {
   status: string;
@@ -59,6 +58,18 @@ export function isOrderRejectedByAdmin(order: OrderStatusSource): boolean {
 }
 
 /** Phân loại cancelled → hết hạn / từ chối / hủy khác */
+/** Nhãn trạng thái — khi SePay bật, awaiting_confirmation hiển thị khác admin duyệt tay */
+export function getOrderStatusPresentation(
+  order: OrderStatusSource,
+  sepayAutoConfirm = false
+): (typeof ORDER_STATUS_CONFIG)[OrderDisplayStatus] {
+  const key = getOrderDisplayStatus(order);
+  if (sepayAutoConfirm && key === "awaiting_confirmation") {
+    return ORDER_STATUS_CONFIG.awaiting_sepay;
+  }
+  return ORDER_STATUS_CONFIG[key];
+}
+
 export function getOrderDisplayStatus(order: OrderStatusSource): OrderDisplayStatus {
   if (order.display_status && order.display_status in ORDER_STATUS_CONFIG) {
     return order.display_status as OrderDisplayStatus;
@@ -82,6 +93,11 @@ export const ORDER_STATUS_CONFIG: Record<
   awaiting_confirmation: {
     label: "Chờ admin duyệt",
     hint: "Đã báo chuyển khoản — admin sẽ kiểm tra và kích hoạt VIP.",
+    tone: "blue",
+  },
+  awaiting_sepay: {
+    label: "Đang xác nhận tự động",
+    hint: "SePay đang đối soát chuyển khoản — thường 1–2 phút sau khi tiền vào.",
     tone: "blue",
   },
   completed: {

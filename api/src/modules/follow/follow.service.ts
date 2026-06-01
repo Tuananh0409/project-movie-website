@@ -34,13 +34,24 @@ export class FollowService {
     }
     
 
-    async getFollowByUser(idUser: number){
-        return this.followRepository.find({
-            where:{
-                user_id: idUser,
-            },
-            relations: ['movie']
-        })
-    }
-    
+  async getFollowByUser(userId: number) {
+    const rows = await this.followRepository.find({
+      where: { user_id: userId },
+      relations: ['movie'],
+      order: { followed_at: 'DESC' },
+    });
+
+    return rows
+      .filter((row) => row.movie)
+      .map((row) => ({
+        movie_id: row.movie_id,
+        followed_at: row.followed_at,
+        title: row.movie.title,
+        slug: row.movie.slug,
+        img_url: row.movie.img_url,
+        type: row.movie.type,
+        status: row.movie.status,
+        rating: Number(row.movie.rating) || 0,
+      }));
+  }
 }

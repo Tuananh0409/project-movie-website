@@ -8,6 +8,7 @@ import { useCategories } from "@/modules/Category/QueryHooks";
 import { CategoryDropdownMenu } from "@/components/CategoryDropdown";
 import { SiteLogo } from "./SiteLogo";
 import { UserMenu } from "./UserMenu";
+import { NotificationBell } from "./NotificationBell";
 import { MobileNav } from "./MobileNav";
 import { SITE_NAV_LINKS } from "./siteNavConfig";
 
@@ -78,6 +79,8 @@ export const SiteHeader: React.FC<SiteHeaderProps> = ({ onSearchClick }) => {
             >
               <Search size={20} />
             </button>
+
+            {isAuthenticated && <NotificationBell />}
 
             <div className="hidden sm:block">
               {isAuthenticated ? (

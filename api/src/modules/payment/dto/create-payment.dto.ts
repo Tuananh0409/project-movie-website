@@ -1,7 +1,6 @@
-import { IsNumber, IsNotEmpty, IsEnum, IsOptional, IsIn } from 'class-validator';
-import { VIP_PACKAGES } from '../../user/vip.constants';
+import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsIn, Min } from 'class-validator';
 
-export const PAYMENT_METHODS = ['mock', 'bank_transfer'] as const;
+export const PAYMENT_METHODS = ['bank_transfer'] as const;
 export type PaymentMethodType = (typeof PAYMENT_METHODS)[number];
 
 export class CreatePaymentDto {
@@ -9,9 +8,10 @@ export class CreatePaymentDto {
   @IsNotEmpty()
   user_id: number;
 
-  @IsEnum(VIP_PACKAGES)
+  @IsInt()
+  @Min(1)
   @IsNotEmpty()
-  vip_package_days: VIP_PACKAGES;
+  vip_package_id: number;
 
   @IsOptional()
   @IsIn(PAYMENT_METHODS)

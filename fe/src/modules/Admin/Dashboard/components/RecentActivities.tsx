@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { UserPlus, MessageCircle, Film } from "lucide-react";
 import { getFullImageUrl } from "../utils/imageUrl";
 
@@ -18,7 +17,6 @@ interface RecentActivitiesProps {
 }
 
 const RecentActivities: React.FC<RecentActivitiesProps> = ({ activities }) => {
-  const navigate = useNavigate();
   const [failedImages, setFailedImages] = useState<Set<string>>(new Set());
 
   const getIcon = (type: string) => {

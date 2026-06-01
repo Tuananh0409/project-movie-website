@@ -1,4 +1,4 @@
-/** Thời hạn thanh toán đơn pending (chuyển khoản / mock) — 1 ngày */
+/** Thời hạn thanh toán đơn pending (chuyển khoản) — 1 ngày */
 export const PENDING_ORDER_EXPIRY_HOURS = 24;
 
 export const PENDING_ORDER_EXPIRY_MS =

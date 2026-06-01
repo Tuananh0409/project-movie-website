@@ -15,6 +15,16 @@ export const getAmineMovies = async (limit = 6) => {
   return response.data.data
 }
 
+export const getTrendingMovies = async (limit = 6) => {
+  const response = await axios.get(`/movie/trending?period=month&limit=${limit}`);
+  return response.data.data;
+};
+
+export const getPopularMovies = async (limit = 6) => {
+  const response = await axios.get(`/movie/popular?limit=${limit}`);
+  return response.data.data;
+};
+
 export const getNewCommentMovies = async (limit = 5) => {
   const response = await axios.get(`/movie/new-comment?limit=${limit}`)
   return response.data

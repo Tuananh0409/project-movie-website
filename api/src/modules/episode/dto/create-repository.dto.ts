@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsNumber, IsString, IsOptional } from "class-validator";
+import { IsNumber, IsString, IsOptional } from "class-validator";
 
 export class CreateEpisodeDto{
     @IsNumber()
@@ -7,12 +7,13 @@ export class CreateEpisodeDto{
     @IsNumber()
     episode_no: number;
 
+    @IsOptional()
     @IsString()
-    title: string;
+    title?: string;
 
+    @IsOptional()
     @IsString()
-    @IsNotEmpty()
-    video_url: string;
+    video_url?: string;
 
     @IsString()
     @IsOptional()

@@ -11,6 +11,9 @@ import { Follow } from 'src/entities/follows.entity';
 import { User } from 'src/entities/user.entity';
 const dayjs = require('dayjs')
 
+type MovieLeaderboardPeriod = 'day' | 'week' | 'month' | 'year';
+type MovieLeaderboardScope = MovieLeaderboardPeriod | 'all';
+
 @Injectable()
 export class MovieService {
   constructor(
@@ -39,6 +42,94 @@ export class MovieService {
   const days = Math.floor(hours / 24);
   return `${days} day(s) ago`;
 }
+
+  private normalizePage(page?: number): number {
+    return Math.max(1, page || 1);
+  }
+
+  private normalizeLimit(limit?: number, defaultLimit = 6): number {
+    return Math.min(100, Math.max(1, limit || defaultLimit));
+  }
+
+  private resolveLeaderboardPeriod(period?: string): MovieLeaderboardPeriod {
+    if (period === 'day' || period === 'week' || period === 'month' || period === 'year') {
+      return period;
+    }
+
+    return 'month';
+  }
+
+  private getLeaderboardTimeCondition(period: MovieLeaderboardPeriod): string {
+    if (period === 'day') return 'view.viewed_at >= NOW() - INTERVAL 1 DAY';
+    if (period === 'week') return 'view.viewed_at >= NOW() - INTERVAL 7 DAY';
+    if (period === 'month') return 'view.viewed_at >= NOW() - INTERVAL 1 MONTH';
+    return 'view.viewed_at >= NOW() - INTERVAL 1 YEAR';
+  }
+
+  private formatLeaderboardMovies(rows: any[]) {
+    return rows.map((row) => ({
+      id: Number(row.id),
+      title: row.title,
+      img_url: row.img_url,
+      slug: row.slug,
+      viewsCount: Number(row.viewsCount || 0),
+      episodesCount: Number(row.episodesCount || 0),
+      commentsCount: Number(row.commentsCount || 0),
+    }));
+  }
+
+  private async getMoviesLeaderboard(
+    scope: MovieLeaderboardScope,
+    page?: number,
+    limit?: number,
+  ) {
+    const safePage = this.normalizePage(page);
+    const safeLimit = this.normalizeLimit(limit);
+    const offset = (safePage - 1) * safeLimit;
+    const timeCondition =
+      scope === 'all' ? undefined : this.getLeaderboardTimeCondition(scope);
+
+    const leaderboardQuery = this.movieRepository
+      .createQueryBuilder('movie')
+      .leftJoin('movie.views', 'view', timeCondition)
+      .leftJoin('movie.episodes', 'episode')
+      .leftJoin('movie.comments', 'comment')
+      .select([
+        'movie.id AS id',
+        'movie.title AS title',
+        'movie.img_url AS img_url',
+        'movie.slug AS slug',
+        'COUNT(DISTINCT view.id) AS viewsCount',
+        'COUNT(DISTINCT episode.id) AS episodesCount',
+        'COUNT(DISTINCT comment.id) AS commentsCount',
+      ])
+      .groupBy('movie.id')
+      .orderBy('viewsCount', 'DESC')
+      .addOrderBy('commentsCount', 'DESC')
+      .addOrderBy('movie.id', 'DESC')
+      .offset(offset)
+      .limit(safeLimit);
+
+    const [movies, totalResult] = await Promise.all([
+      leaderboardQuery.getRawMany(),
+      this.movieRepository
+        .createQueryBuilder('movie')
+        .select('COUNT(movie.id)', 'count')
+        .getRawOne(),
+    ]);
+
+    const total = parseInt(totalResult?.count || '0', 10);
+
+    return {
+      data: this.formatLeaderboardMovies(movies),
+      pagination: {
+        page: safePage,
+        limit: safeLimit,
+        total,
+        totalPages: Math.max(1, Math.ceil(total / safeLimit)),
+      },
+    };
+  }
 
   // lấy thông tin của phim khi ở trang anime detail
  async findMovieDetailBySlug(slug: string, userId?: number) {
@@ -212,6 +303,18 @@ async findMovieByTopView(period: 'day' | 'week' | 'month' | 'year') {
 
   return movies.slice(0, randomCount);
 }
+
+  async getTrendingMovies(period?: string, page?: number, limit?: number) {
+    return this.getMoviesLeaderboard(
+      this.resolveLeaderboardPeriod(period),
+      page,
+      limit,
+    );
+  }
+
+  async getPopularMovies(page?: number, limit?: number) {
+    return this.getMoviesLeaderboard('all', page, limit);
+  }
 
   // lấy ra phim theo thể loại
   async getMoviesByCategorySlug(slug: string, page = 1, limit: number) {

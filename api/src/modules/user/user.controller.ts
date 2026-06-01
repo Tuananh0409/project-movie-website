@@ -18,7 +18,6 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { diskStorage } from 'multer';
 import { extname } from 'path';
 import { UserService } from './user.service';
-import { VIP_PACKAGES } from './vip.constants';
 import { JwtAuthGuard } from '../auth/jwt.guard';
 
 @Controller('user')
@@ -65,13 +64,14 @@ export class UserController {
   @Post(':id/upgrade-vip')
   async upgradeToVip(
     @Param('id', ParseIntPipe) userId: number,
-    @Body() body: { package: VIP_PACKAGES },
+    @Body() body: { package: number },
   ) {
     try {
-      if (!Object.values(VIP_PACKAGES).includes(body.package)) {
-        throw new HttpException('Gói VIP không hợp lệ', HttpStatus.BAD_REQUEST);
+      const days = Number(body.package);
+      if (!Number.isInteger(days) || days < 1) {
+        throw new HttpException('Số ngày VIP không hợp lệ', HttpStatus.BAD_REQUEST);
       }
-      return await this.userService.upgradeToVip(userId, body.package);
+      return await this.userService.upgradeToVip(userId, days);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Có lỗi xảy ra';
       throw new HttpException(message, HttpStatus.BAD_REQUEST);
@@ -82,13 +82,14 @@ export class UserController {
   @Post(':id/renew-vip')
   async renewVip(
     @Param('id', ParseIntPipe) userId: number,
-    @Body() body: { package: VIP_PACKAGES },
+    @Body() body: { package: number },
   ) {
     try {
-      if (!Object.values(VIP_PACKAGES).includes(body.package)) {
-        throw new HttpException('Gói VIP không hợp lệ', HttpStatus.BAD_REQUEST);
+      const days = Number(body.package);
+      if (!Number.isInteger(days) || days < 1) {
+        throw new HttpException('Số ngày VIP không hợp lệ', HttpStatus.BAD_REQUEST);
       }
-      return await this.userService.renewVip(userId, body.package);
+      return await this.userService.renewVip(userId, days);
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Có lỗi xảy ra';
       throw new HttpException(message, HttpStatus.BAD_REQUEST);

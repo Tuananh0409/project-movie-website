@@ -7,8 +7,9 @@ export class FollowController {
   constructor(private readonly followService: FollowService) {}
   
   @Get(':idUser')
-  getFollowByUser(@Param('idUser') idUser: number){
-    return this.followService.getFollowByUser(idUser);
+  async getFollowByUser(@Param('idUser') idUser: number) {
+    const items = await this.followService.getFollowByUser(Number(idUser));
+    return { success: true, items };
   }
 
   @Post('toggle')

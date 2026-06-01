@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import { Check, RefreshCw, X } from "lucide-react";
 import paymentAPI from "@/services/paymentAPI";
-import { VIP_PACKAGE_INFO } from "@/constants/vip.constants";
 import { getOrderDisplayStatus } from "@/constants/payment.constants";
 import {
   AdminPageHeader,
@@ -22,6 +21,7 @@ export type AdminOrder = {
   email: string | null;
   amount: number;
   vip_package_days: number;
+  package_name?: string;
   vip_action: string;
   payment_method: string;
   status: string;
@@ -130,9 +130,8 @@ export default function AdminPayments() {
     }
   };
 
-  const packageLabel = (days: number) =>
-    VIP_PACKAGE_INFO[days as keyof typeof VIP_PACKAGE_INFO]?.name ??
-    `${days} ngày`;
+  const packageLabel = (order: AdminOrder) =>
+    order.package_name?.trim() || `${order.vip_package_days} ngày`;
 
   return (
     <div className="space-y-6">
@@ -201,7 +200,7 @@ export default function AdminPayments() {
                       <p className="text-xs text-slate-500">{order.email}</p>
                     </td>
                     <td className="px-4 py-3 text-slate-700 dark:text-slate-300">
-                      {packageLabel(order.vip_package_days)}
+                      {packageLabel(order)}
                       <span className="ml-1 text-xs text-slate-500">
                         ({order.vip_action === "renew" ? "Gia hạn" : "Nâng cấp"})
                       </span>

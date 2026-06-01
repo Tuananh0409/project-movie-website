@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import { Link } from "react-router-dom";
 import { Sidebar } from "@/components/Sidebar/SidebarAdmin";
 
 const data = [

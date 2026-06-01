@@ -5,9 +5,9 @@ const API_URL = "http://localhost:3000";
 export interface Episode {
   id: number;
   episode_no: number;
-  title: string;
+  title?: string | null;
   video_url: string;
-  video_url_vip?: string;
+  video_url_vip?: string | null;
 }
 
 export interface PaginationMeta {
@@ -75,8 +75,9 @@ export const episodeAdminService = {
   createEpisode: async (payload: {
     movie_id: number;
     episode_no: number;
-    title: string;
-    video_url: string;
+    title?: string;
+    video_url?: string;
+    video_url_vip?: string;
   }) => {
     const res = await axios.post(`${API_URL}/episodes`, payload);
     return res.data;
@@ -87,8 +88,9 @@ export const episodeAdminService = {
     payload: {
       movie_id: number;
       episode_no: number;
-      title: string;
-      video_url: string;
+      title?: string;
+      video_url?: string;
+      video_url_vip?: string;
     }
   ) => {
     const res = await axios.put(`${API_URL}/episodes/${id}`, payload);

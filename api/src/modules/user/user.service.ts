@@ -49,15 +49,16 @@ export class UserService {
     const user = await this.findById(userId);
     if (!user) throw new Error('User not found');
 
-    const currentDate = new Date();
-    const expiryDate = new Date(currentDate.getTime() + days * 24 * 60 * 60 * 1000);
+    const expiryDate = new Date(
+      Date.now() + days * 24 * 60 * 60 * 1000,
+    );
 
     await this.userRepo.update(userId, {
       isVip: true,
       vipExpiryDate: expiryDate,
     });
 
-    return this.findById(userId);
+    return { ...user, isVip: true, vipExpiryDate: expiryDate };
   }
 
   // 👇 Gia hạn VIP
@@ -79,7 +80,7 @@ export class UserService {
       vipExpiryDate: expiryDate,
     });
 
-    return this.findById(userId);
+    return { ...user, isVip: true, vipExpiryDate: expiryDate };
   }
 
   // 👇 Kiểm tra trạng thái VIP

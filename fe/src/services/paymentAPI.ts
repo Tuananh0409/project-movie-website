@@ -1,19 +1,16 @@
 import axios from "@/core/axios";
 import { safeApiClient } from "@/services/axiosClient";
-import { VIP_PACKAGES } from "@/constants/vip.constants";
-import type { PaymentMethod } from "@/constants/payment.constants";
 
 const paymentAPI = {
   createPayment: (
     userId: number,
-    packageDays: VIP_PACKAGES,
-    paymentMethod: PaymentMethod = "bank_transfer",
+    packageId: number,
     vipAction: "upgrade" | "renew" = "upgrade"
   ) =>
     safeApiClient.post("/payment/create", {
       user_id: userId,
-      vip_package_days: packageDays,
-      payment_method: paymentMethod,
+      vip_package_id: packageId,
+      payment_method: "bank_transfer",
       vip_action: vipAction,
     }),
 
@@ -27,6 +24,8 @@ const paymentAPI = {
   // Check order status
   checkOrderStatus: (orderCode: string) =>
     safeApiClient.get(`/payment/order-status?order_code=${orderCode}`),
+
+  getPaymentConfig: () => safeApiClient.get("/payment/config"),
 
   // Get user orders
   getUserOrders: (userId: number) =>

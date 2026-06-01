@@ -21,6 +21,16 @@ export class UploadController {
 
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles('admin')
+  @Post('video-signature')
+  getVideoUploadSignature() {
+    return {
+      success: true,
+      ...this.uploadService.getVideoUploadSignature(),
+    };
+  }
+
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles('admin')
   @Post('video')
   @UseInterceptors(
     FileInterceptor('file', {

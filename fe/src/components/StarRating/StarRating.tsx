@@ -9,7 +9,6 @@ interface StarRatingProps {
 }
 
 const StarRating: React.FC<StarRatingProps> = ({
-  movieId,
   initialRating,
   onRatingChange,
   disabled = false,

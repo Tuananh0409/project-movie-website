@@ -1,30 +1,52 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Episode } from 'src/entities/episode.entity';
 import { Repository } from 'typeorm';
 import { CreateEpisodeDto } from './dto/create-repository.dto';
 import { Movie } from 'src/entities/movie.entity';
+import { NotificationService } from '../notification/notification.service';
 
 @Injectable()
 export class EpisodeService {
+  private readonly logger = new Logger(EpisodeService.name);
+
   constructor(
     @InjectRepository(Episode)
     private readonly episodeRepository: Repository<Episode>,
     @InjectRepository(Movie)
-    private readonly movieRepository: Repository<Movie>
+    private readonly movieRepository: Repository<Movie>,
+    private readonly notificationService: NotificationService,
   ) {}
 
   async create(dto: CreateEpisodeDto) {
     const episode = this.episodeRepository.create({
       episode_no: dto.episode_no,
-      title: dto.title,
-      video_url: dto.video_url,
-      video_url_vip: dto.video_url_vip,
+      title: dto.title?.trim() || '',
+      video_url: dto.video_url?.trim() || '',
+      video_url_vip: dto.video_url_vip?.trim() || '',
       movie: { id: dto.movie_id } as Movie,
     });
     await this.movieRepository.update(dto.movie_id, { updated_at: new Date() });
-    
-    return await this.episodeRepository.save(episode);
+
+    const saved = await this.episodeRepository.save(episode);
+
+    try {
+      const sent = await this.notificationService.notifyNewEpisode(
+        dto.movie_id,
+        saved.id,
+      );
+      if (sent > 0) {
+        this.logger.log(
+          `Đã gửi thông báo tập mới cho ${sent} người follow phim #${dto.movie_id}`,
+        );
+      }
+    } catch (err) {
+      this.logger.warn(
+        `Không gửi được thông báo tập mới: ${err instanceof Error ? err.message : err}`,
+      );
+    }
+
+    return saved;
   }
 
   async update(id: number, dto: CreateEpisodeDto) {
@@ -35,9 +57,9 @@ export class EpisodeService {
 
     await this.episodeRepository.update(id, {
       episode_no: dto.episode_no,
-      title: dto.title,
-      video_url: dto.video_url,
-      video_url_vip: dto.video_url_vip,
+      title: dto.title?.trim() || '',
+      video_url: dto.video_url?.trim() || '',
+      video_url_vip: dto.video_url_vip?.trim() || '',
       movie: { id: dto.movie_id } as Movie,
     });
 

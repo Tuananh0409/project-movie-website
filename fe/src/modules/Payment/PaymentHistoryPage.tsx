@@ -10,7 +10,6 @@ import {
   ExternalLink,
   RefreshCw,
   Receipt,
-  Zap,
 } from "lucide-react";
 import { FaHome } from "react-icons/fa";
 import { RootState } from "@/modules/Auth/store/store";
@@ -20,6 +19,7 @@ import {
   PAYMENT_METHOD_LABELS,
   formatPaymentCountdown,
   getOrderDisplayStatus,
+  getOrderStatusPresentation,
   isOrderExpiredOrder,
   isOrderPaymentExpired,
   PENDING_PAYMENT_EXPIRE_HOURS,
@@ -61,9 +61,14 @@ const STATUS_TONE_CLASS: Record<
     "border-slate-500/40 bg-slate-500/10 text-slate-300",
 };
 
-function StatusBadge({ order }: { order: UserPaymentOrder }) {
-  const key = getOrderDisplayStatus(order);
-  const cfg = ORDER_STATUS_CONFIG[key];
+function StatusBadge({
+  order,
+  sepayAuto,
+}: {
+  order: UserPaymentOrder;
+  sepayAuto: boolean;
+}) {
+  const cfg = getOrderStatusPresentation(order, sepayAuto);
   return (
     <span
       className={clsx(
@@ -83,6 +88,7 @@ const PaymentHistoryPage = () => {
   );
   const [orders, setOrders] = useState<UserPaymentOrder[]>([]);
   const [loading, setLoading] = useState(true);
+  const [sepayAuto, setSepayAuto] = useState(false);
 
   const fetchOrders = useCallback(async () => {
     if (!currentUser?.id) return;
@@ -108,7 +114,25 @@ const PaymentHistoryPage = () => {
       return;
     }
     fetchOrders();
+    paymentAPI
+      .getPaymentConfig()
+      .then((res) => {
+        const data = (res as { data?: { sepay_auto_confirm?: boolean } })?.data ?? res;
+        setSepayAuto(Boolean((data as { sepay_auto_confirm?: boolean }).sepay_auto_confirm));
+      })
+      .catch(() => setSepayAuto(false));
   }, [isAuthenticated, currentUser, fetchOrders, navigate]);
+
+  const hasAwaitingAuto = orders.some(
+    (o) =>
+      o.status === "pending" || o.status === "awaiting_confirmation"
+  );
+
+  useEffect(() => {
+    if (!sepayAuto || !hasAwaitingAuto) return;
+    const id = setInterval(() => fetchOrders(), 5000);
+    return () => clearInterval(id);
+  }, [sepayAuto, hasAwaitingAuto, fetchOrders]);
 
   if (!isAuthenticated || !currentUser) {
     return null;
@@ -144,7 +168,9 @@ const PaymentHistoryPage = () => {
               Lịch sử thanh toán
             </h1>
             <p className="mt-1 text-sm text-slate-400">
-              Theo dõi trạng thái đơn VIP — bấm làm mới sau khi admin duyệt.
+              {sepayAuto
+                ? "SePay bật — trang tự làm mới khi đơn đang chờ xác nhận."
+                : "Theo dõi trạng thái đơn VIP — bấm làm mới sau khi admin duyệt."}
             </p>
           </div>
           <button
@@ -180,7 +206,7 @@ const PaymentHistoryPage = () => {
           <ul className="space-y-4">
             {orders.map((order) => {
               const displayStatus = getOrderDisplayStatus(order);
-              const statusCfg = ORDER_STATUS_CONFIG[displayStatus];
+              const statusCfg = getOrderStatusPresentation(order, sepayAuto);
               const method = order.payment_method as PaymentMethod;
               const expired =
                 isOrderExpiredOrder(order) ||
@@ -209,7 +235,7 @@ const PaymentHistoryPage = () => {
                         {new Date(order.created_at).toLocaleString("vi-VN")}
                       </p>
                     </div>
-                    <StatusBadge order={order} />
+                    <StatusBadge order={order} sepayAuto={sepayAuto} />
                   </div>
 
                   <div className="space-y-3 px-5 py-4 text-sm">
@@ -231,22 +257,16 @@ const PaymentHistoryPage = () => {
                     <div className="flex flex-wrap justify-between gap-2">
                       <span className="text-slate-400">Phương thức</span>
                       <span className="flex items-center gap-1.5 text-white">
-                        {method === "bank_transfer" ? (
-                          <Building2 size={14} className="text-violet-400" />
-                        ) : (
-                          <Zap size={14} className="text-amber-400" />
-                        )}
+                        <Building2 size={14} className="text-violet-400" />
                         {PAYMENT_METHOD_LABELS[method] ?? order.payment_method}
                       </span>
                     </div>
-                    {order.payment_method === "bank_transfer" && (
-                      <div className="flex flex-wrap justify-between gap-2">
-                        <span className="text-slate-400">Nội dung CK</span>
-                        <span className="font-mono text-xs text-violet-300">
-                          {order.transfer_content}
-                        </span>
-                      </div>
-                    )}
+                    <div className="flex flex-wrap justify-between gap-2">
+                      <span className="text-slate-400">Nội dung CK</span>
+                      <span className="font-mono text-xs text-violet-300">
+                        {order.transfer_content}
+                      </span>
+                    </div>
 
                     {order.status === "pending" && order.expires_at && !expired && (
                       <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">

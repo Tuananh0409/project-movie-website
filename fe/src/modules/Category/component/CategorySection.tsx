@@ -4,7 +4,9 @@ import { SectionHeading } from "@/components/Section";
 import {
   useCategories,
   useCategoryMoviesSlug,
+  usePopularMovies,
   useRecentlyAddedMovies,
+  useTrendingMovies,
 } from "../QueryHooks";
 import { MoviePreview } from "../types";
 import Pagination from "./Pagination";
@@ -18,6 +20,8 @@ const specialTitleMap: Record<string, string> = {
 };
 
 const ADD_RECENTLY_SLUG = "add-recently";
+const TRENDING_SLUG = "trending";
+const POPULAR_SLUG = "popular";
 
 const CategorySection = () => {
   const { slug } = useParams();
@@ -26,10 +30,18 @@ const CategorySection = () => {
   const { data: categories = [] } = useCategories();
 
   const recentlyAddedQuery = useRecentlyAddedMovies(page);
+  const trendingQuery = useTrendingMovies(page);
+  const popularQuery = usePopularMovies(page);
   const categoryQuery = useCategoryMoviesSlug(slug || "", page);
 
   const queryResult =
-    slug === ADD_RECENTLY_SLUG ? recentlyAddedQuery : categoryQuery;
+    slug === ADD_RECENTLY_SLUG
+      ? recentlyAddedQuery
+      : slug === TRENDING_SLUG
+        ? trendingQuery
+        : slug === POPULAR_SLUG
+          ? popularQuery
+          : categoryQuery;
 
   const { data, isLoading, error } = queryResult;
 

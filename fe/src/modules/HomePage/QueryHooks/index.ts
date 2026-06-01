@@ -1,5 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { getAddRecentlyMovies, getAmineMovies, getBannerMovies, getChina3dMovies,  getNewCommentMovies, getTopViews } from "../services/Hompage.services";
+import {
+  getAddRecentlyMovies,
+  getBannerMovies,
+  getNewCommentMovies,
+  getPopularMovies,
+  getTopViews,
+  getTrendingMovies,
+} from "../services/Hompage.services";
 
 export interface MovieTopView {
   id: number;
@@ -18,17 +25,17 @@ export const useAddRecentlyMovies = () => {
   });
 };
 
-export const useChina3dMovies = () => {
+export const usePopularMovies = () => {
   return useQuery({
-    queryKey: ["china-3d-movies"],
-    queryFn: () => getChina3dMovies(),
+    queryKey: ["popular-movies"],
+    queryFn: () => getPopularMovies(),
   });
 };
 
-export const useAnimeMovies = () => {
+export const useTrendingMovies = () => {
   return useQuery({
-    queryKey: ["anime-movies"],
-    queryFn: () => getAmineMovies(),
+    queryKey: ["trending-movies"],
+    queryFn: () => getTrendingMovies(),
   });
 };
 

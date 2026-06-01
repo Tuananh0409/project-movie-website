@@ -14,6 +14,7 @@ import { searchRoutes } from "@/modules/Search/routes";
 import { EpisodesManagementRoutes } from "@/modules/Admin/routers";
 import { AdminCommentsRoutes } from "@/modules/Admin/Comment-management/routers";
 import { AdminPaymentsRoutes } from "@/modules/Admin/Payment-management/routers";
+import { AdminVipPackagesRoutes } from "@/modules/Admin/VipPackage-management/routers";
 import { paymentRoutes } from "@/modules/Payment/routes";
 
 export const routesAdmin = [...AdminRoutes];
@@ -24,6 +25,7 @@ export const routesDashboard = [
   ...EpisodesManagementRoutes,
   ...AdminCommentsRoutes,
   ...AdminPaymentsRoutes,
+  ...AdminVipPackagesRoutes,
 ];
 
 export const routesUser: RouteObject[] = [

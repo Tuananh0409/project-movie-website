@@ -1,9 +1,9 @@
 import { SectionHeading } from "@/components/Section";
-import { useAnimeMovies } from "../QueryHooks";
+import { useTrendingMovies } from "../QueryHooks";
 import { MovieSectionGrid } from "./MovieSectionGrid";
 
 const AnimeSection = () => {
-  const { data: movies, isLoading } = useAnimeMovies();
+  const { data: movies, isLoading } = useTrendingMovies();
 
   return (
     <section>
@@ -11,7 +11,7 @@ const AnimeSection = () => {
         title="Phim thịnh hành"
         size="large"
         showViewAll
-        viewAllLink="/category/anime"
+        viewAllLink="/category/trending"
       />
       <MovieSectionGrid movies={movies} isLoading={isLoading} />
     </section>

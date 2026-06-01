@@ -5,4 +5,3 @@ export * from "./form";
 export * from "./querykeys";
 export * from "./regex";
 export * from "./routes";
-export * from "./vip.constants";

@@ -63,6 +63,30 @@ export class MovieController {
     return this.movieService.findMovieByTopView(period);
   }
 
+  @Get('trending')
+  getTrendingMovies(
+    @Query('period') period?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.movieService.getTrendingMovies(
+      period,
+      page ? parseInt(page, 10) : undefined,
+      limit ? parseInt(limit, 10) : undefined,
+    );
+  }
+
+  @Get('popular')
+  getPopularMovies(
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    return this.movieService.getPopularMovies(
+      page ? parseInt(page, 10) : undefined,
+      limit ? parseInt(limit, 10) : undefined,
+    );
+  }
+
   @UseGuards(OptionalJwtAuthGuard)
   @Get('movie-detail/:slug')
   async getMovieBySlug(

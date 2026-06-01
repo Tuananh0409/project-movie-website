@@ -1,5 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { getAllCategories, getMovieByAddRencently, getMoviesByCategorySlug, getNewCommentMovies, getTopViews } from "../services/Category.services";
+import {
+  getAllCategories,
+  getMovieByAddRencently,
+  getMoviesByCategorySlug,
+  getNewCommentMovies,
+  getPopularMovies,
+  getTopViews,
+  getTrendingMovies,
+} from "../services/Category.services";
 import { CategoryItem } from "../types";
 
 export interface MovieTopView {
@@ -52,10 +60,22 @@ export const useTopViews = (period: 'day' | 'week' | 'month' | 'year') => {
   });
 };
 
-export const useTrendingMovies = () => {
+export const useTrendingMovies = (
+  page: number,
+  limit?: number,
+  period: 'day' | 'week' | 'month' | 'year' = 'month',
+) => {
+  return useQuery({
+    queryKey: ["trending-movies-page", page, limit, period],
+    queryFn: () => getTrendingMovies(page, limit, period),
+    placeholderData: (prev) => prev,
+  });
+};
 
-}
-
-export const usePopularMovies = () => {
-
-}
+export const usePopularMovies = (page: number, limit?: number) => {
+  return useQuery({
+    queryKey: ["popular-movies-page", page, limit],
+    queryFn: () => getPopularMovies(page, limit),
+    placeholderData: (prev) => prev,
+  });
+};

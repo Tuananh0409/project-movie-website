@@ -54,6 +54,14 @@ export class PaymentController {
    * Check trạng thái order
    * GET /payment/order-status?order_code=ORD-20260518-123456
    */
+  @Get('config')
+  getPaymentConfig() {
+    return {
+      success: true,
+      ...this.paymentService.getPaymentPublicConfig(),
+    };
+  }
+
   @Get('order-status')
   async checkOrderStatus(@Query('order_code') orderCode: string) {
     try {

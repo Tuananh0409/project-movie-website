@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -23,20 +24,28 @@ import { CommentModule } from './modules/comment/comment.module';
 import { Blog } from './entities/blog.entity';
 import { CommentBlog } from './entities/commentblog.entity';
 import { Order } from './entities/order.entity';
+import { VipPackage } from './entities/vip-package.entity';
+import { Notification } from './entities/notification.entity';
 import { PaymentModule } from './modules/payment/payment.module';
+import { VipPackageModule } from './modules/vip-package/vip-package.module';
+import { NotificationModule } from './modules/notification/notification.module';
 import { AdminModule } from './modules/admin/admin.module';
 import { UploadModule } from './modules/upload/upload.module';
 
 @Module({
   imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: '.env',
+    }),
     TypeOrmModule.forRoot({
       type: 'mysql',
-      host: 'localhost',
-      port: 3306,
-      username: 'root',
-      password: '',
-      database: 'webanime',
-      entities: [User, View, Movie, MovieCategory, MovieRating, Comment, Follow, Episode, Category, Blog, CommentBlog, Order],
+      host: process.env.DB_HOST || 'localhost',
+      port: Number(process.env.DB_PORT || 3306),
+      username: process.env.DB_USERNAME || 'root',
+      password: process.env.DB_PASSWORD || '',
+      database: process.env.DB_NAME || 'webanime',
+      entities: [User, View, Movie, MovieCategory, MovieRating, Comment, Follow, Episode, Category, Blog, CommentBlog, Order, VipPackage, Notification],
       synchronize: true, 
     }),
     UserModule,
@@ -48,6 +57,8 @@ import { UploadModule } from './modules/upload/upload.module';
     AuthModule,
     FollowModule,
     CommentModule,
+    VipPackageModule,
+    NotificationModule,
     PaymentModule,
     AdminModule,
     UploadModule,

@@ -1,6 +1,7 @@
 import { endpoint } from "@/constants";
 import { useConfigAppStore } from "@/hooks";
 import { AnyElement } from "@/types.ts";
+import { setAccessToken } from "@/modules/Auth/store/authSlice";
 import { notification } from "antd";
 import axios, { AxiosResponse, InternalAxiosRequestConfig } from "axios";
 import { baseApiUrl } from "../constants/app";
